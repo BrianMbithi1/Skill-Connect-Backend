@@ -7,7 +7,8 @@ from app.config import settings
 
 # SQLite needs this flag when FastAPI uses it from several threads; Postgres doesn't.
 connect_args = {"check_same_thread": False} if settings.database_url.startswith("sqlite") else {}
-engine = create_engine(settings.database_url, connect_args=connect_args)
+# pool_pre_ping: Supabase's connection pooler closes idle connections; check before use.
+engine = create_engine(settings.database_url, connect_args=connect_args, pool_pre_ping=True)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 
 
