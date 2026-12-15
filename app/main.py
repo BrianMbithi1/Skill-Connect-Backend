@@ -34,9 +34,10 @@ async def lifespan(_: FastAPI):
     _optional_module("app.models")  # registers every table on Base.metadata
     Base.metadata.create_all(bind=engine)
     seed = _optional_module("app.seed")
-    if seed is not None:
+    run_seed = getattr(seed, "run_seed", None)  # the file may exist but still be empty
+    if run_seed is not None:
         with SessionLocal() as db:
-            seed.run_seed(db)
+            run_seed(db)
     yield
 
 
