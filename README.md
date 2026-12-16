@@ -1,5 +1,3 @@
-<!-- ISSUE B12 · Put the API online and write the README · OWNER Godwin (everyone adds their section) -->
-
 # SkillConnect API
 
 The backend for **SkillConnect**, which helps people find and book verified mechanics, plumbers and electricians nearby. It's for jobs like a car that won't start, a blocked drain or a tripping breaker. Customers book a service, providers accept and complete the job, and customers leave a review.
