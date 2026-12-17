@@ -9,7 +9,6 @@ from app.database import get_db
 from app.models import User
 from app.security import decode_access_token
 
-# tokenUrl tells Swagger's "Authorize" button where to log in.
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl=f"{settings.api_prefix}/auth/token")
 
 DbSession = Annotated[Session, Depends(get_db)]
@@ -30,8 +29,8 @@ def get_current_user(token: Annotated[str, Depends(oauth2_scheme)], db: DbSessio
 CurrentUser = Annotated[User, Depends(get_current_user)]
 
 
-def get_or_404(db: Session, model, obj_id: int):
+def get_or_404(db: Session, model, obj_id: int, name: str | None = None):
     obj = db.get(model, obj_id)
     if obj is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"{model.__name__} not found")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"{name or model.__name__} not found")
     return obj

@@ -22,8 +22,6 @@ class Urgency(str, enum.Enum):
 
 
 class BookingStatus(str, enum.Enum):
-    # pending → accepted → in_progress → completed
-    # pending → declined (provider)    pending/accepted → cancelled (customer)
     pending = "pending"
     accepted = "accepted"
     in_progress = "in_progress"
@@ -43,14 +41,12 @@ class Booking(Base):
     address: Mapped[str] = mapped_column(String(255))
     notes: Mapped[str | None] = mapped_column(Text)
     urgency: Mapped[Urgency] = mapped_column(Enum(Urgency), default=Urgency.today)
-    status: Mapped[BookingStatus] = mapped_column(
-        Enum(BookingStatus), default=BookingStatus.pending
-    )
-    price_at_booking: Mapped[int] = mapped_column(Integer)  # copied so later price changes don't affect it
+    status: Mapped[BookingStatus] = mapped_column(Enum(BookingStatus), default=BookingStatus.pending)
+    # We keep the price at the time of booking, so later price changes don't affect it.
+    price_at_booking: Mapped[int] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     customer: Mapped[User] = relationship()
     service: Mapped[Service] = relationship()
     provider: Mapped[ProviderProfile] = relationship()
-    # The review left for this booking, if any (at most one).
     review: Mapped["Review | None"] = relationship(back_populates="booking", uselist=False)

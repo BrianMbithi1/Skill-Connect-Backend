@@ -15,8 +15,13 @@ class UserCreate(BaseModel):
     full_name: str = Field(min_length=2, max_length=120)
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
-    # Sign-up offers two choices. Admins are made with scripts/make_admin.py (B8).
-    role: Literal["customer", "provider"] = "customer"
+    role: Literal["customer", "provider"] = "customer"  # admins are made with scripts/make_admin.py
+
+
+class GoogleLogin(BaseModel):
+    model_config = example({"id_token": "eyJhbGciOiJSUzI1NiIs..."})
+
+    id_token: str = Field(min_length=1)
 
 
 class Token(BaseModel):

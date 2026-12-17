@@ -1,4 +1,3 @@
-# ISSUE B1 · Godwin · Runs the tests on every pull request and every push.
 name: Tests
 
 on:

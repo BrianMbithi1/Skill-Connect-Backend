@@ -1,4 +1,3 @@
-
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, status
@@ -15,18 +14,13 @@ router = APIRouter(tags=["reviews"])
 
 def _out(review: Review) -> ReviewOut:
     return ReviewOut(
-        id=review.id, rating=review.rating, comment=review.comment, created_at=review.created_at,
-        customer_name=review.customer.full_name, service_name=review.booking.service.name,
+        id=review.id,
+        rating=review.rating,
+        comment=review.comment,
+        created_at=review.created_at,
+        customer_name=review.customer.full_name,
+        service_name=review.booking.service.name,
     )
-
-
-def _update_rating(db: DbSession, provider_id: int) -> None:
-    avg, count = db.execute(
-        select(func.avg(Review.rating), func.count(Review.id)).where(Review.provider_id == provider_id)
-    ).one()
-    provider = db.get(ProviderProfile, provider_id)
-    provider.rating_avg = round(float(avg or 0), 1)
-    provider.rating_count = count
 
 
 @router.post(
@@ -44,19 +38,28 @@ def create_review(booking_id: int, payload: ReviewCreate, user: CustomerUser, db
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "You can review a job once it's completed")
     if booking.review is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, "You've already reviewed this job")
+
     review = Review(booking=booking, customer_id=user.id, provider_id=booking.provider_id, **payload.model_dump())
     db.add(review)
-    db.flush()  # make the new review count in the average below
-    _update_rating(db, booking.provider_id)
+    db.flush()
+
+    # Update the provider's average rating to include the new review.
+    avg, count = db.execute(
+        select(func.avg(Review.rating), func.count(Review.id)).where(Review.provider_id == booking.provider_id)
+    ).one()
+    booking.provider.rating_avg = round(float(avg), 1)
+    booking.provider.rating_count = count
     db.commit()
     return _out(review)
 
 
 @router.get("/providers/{provider_id}/reviews", response_model=list[ReviewOut], summary="A provider's reviews")
 def list_reviews(provider_id: int, db: DbSession, limit: Annotated[int, Query(ge=1, le=50)] = 20):
-    get_or_404(db, ProviderProfile, provider_id)
+    get_or_404(db, ProviderProfile, provider_id, "Provider")
     stmt = (
-        select(Review).where(Review.provider_id == provider_id)
-        .order_by(Review.created_at.desc(), Review.id.desc()).limit(limit)
+        select(Review)
+        .where(Review.provider_id == provider_id)
+        .order_by(Review.created_at.desc(), Review.id.desc())
+        .limit(limit)
     )
     return [_out(r) for r in db.scalars(stmt)]

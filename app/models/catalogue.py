@@ -13,38 +13,32 @@ if TYPE_CHECKING:
 
 
 class Category(Base):
-    """One of the three kinds of help: Mechanic, Plumbing, Electrical."""
-
     __tablename__ = "categories"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(60), unique=True)
-    slug: Mapped[str] = mapped_column(String(60), unique=True, index=True)  # used in URLs
-    icon: Mapped[str] = mapped_column(String(40))  # icon name the frontend maps to an SVG
+    slug: Mapped[str] = mapped_column(String(60), unique=True, index=True)
+    icon: Mapped[str] = mapped_column(String(40))
 
     services: Mapped[list["Service"]] = relationship(back_populates="category")
 
 
 class PriceUnit(str, enum.Enum):
-    fixed = "fixed"  # one price for the job, e.g. KES 1,500
-    hourly = "hourly"  # per hour, e.g. KES 800/hr
+    fixed = "fixed"
+    hourly = "hourly"
 
 
 class Service(Base):
-    """A specific job a provider offers, e.g. 'Unclog drain or toilet' for KES 1,500."""
-
     __tablename__ = "services"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    provider_id: Mapped[int] = mapped_column(
-        ForeignKey("provider_profiles.id", ondelete="CASCADE"), index=True
-    )
+    provider_id: Mapped[int] = mapped_column(ForeignKey("provider_profiles.id", ondelete="CASCADE"), index=True)
     category_id: Mapped[int] = mapped_column(ForeignKey("categories.id"), index=True)
     name: Mapped[str] = mapped_column(String(100))
     description: Mapped[str | None] = mapped_column(Text)
-    price: Mapped[int] = mapped_column(Integer)  # whole Kenyan shillings, no cents
+    price: Mapped[int] = mapped_column(Integer)  # in KES
     price_unit: Mapped[PriceUnit] = mapped_column(Enum(PriceUnit), default=PriceUnit.fixed)
-    is_active: Mapped[bool] = mapped_column(Boolean, default=True)  # provider can switch it off
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     provider: Mapped["ProviderProfile"] = relationship(back_populates="services")

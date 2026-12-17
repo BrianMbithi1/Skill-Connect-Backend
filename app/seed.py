@@ -2,7 +2,6 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import settings
-
 from app.models import Category, PriceUnit, ProviderProfile, Service, User, UserRole
 
 CATEGORIES = [
@@ -11,7 +10,7 @@ CATEGORIES = [
     {"name": "Electrical", "slug": "electrical", "icon": "plug"},
 ]
 
-# (owner name, email, profile, [(category slug, service name, price, unit, description)])
+# Each provider: name, email, profile details, and their services as (category, name, price, unit, description).
 DEMO_PROVIDERS = [
     (
         "Juma Mwangi",
@@ -72,7 +71,7 @@ def seed_categories(db: Session) -> None:
 
 def seed_demo_providers(db: Session) -> None:
     if db.scalar(select(ProviderProfile.id).limit(1)) is not None:
-        return  # there are already providers; never add demo data on top of real data
+        return  # never mix demo data with real providers
     categories = {c.slug: c for c in db.scalars(select(Category))}
     for full_name, email, profile_data, services in DEMO_PROVIDERS:
         user = User(email=email, full_name=full_name, role=UserRole.provider)
@@ -86,7 +85,6 @@ def seed_demo_providers(db: Session) -> None:
 
 
 def run_seed(db: Session) -> None:
-    """Called by app/main.py on startup."""
     seed_categories(db)
     if settings.seed_demo_data:
         seed_demo_providers(db)

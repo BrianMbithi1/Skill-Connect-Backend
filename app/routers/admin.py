@@ -1,81 +1,26 @@
-from datetime import datetime
+from fastapi import APIRouter
+from sqlalchemy import select
 
-from fastapi import APIRouter, HTTPException, status
-from pydantic import BaseModel
-
-from app.deps import DbSession
+from app.deps import DbSession, get_or_404
 from app.models import ProviderProfile
 from app.permissions import AdminUser
+from app.schemas.provider import ProviderAdminOut, Verification
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
 
-class ProviderVerificationUpdate(BaseModel):
-    is_verified: bool
-
-
-class ProviderAdminOut(BaseModel):
-    id: int
-    user_id: int
-    full_name: str
-    email: str
-    business_name: str
-    bio: str | None
-    town: str
-    years_experience: int
-    is_verified: bool
-    is_available: bool
-    rating_avg: float
-    rating_count: int
-    avatar_url: str | None
-    created_at: datetime
-
-
-def provider_response(provider: ProviderProfile):
-    return {
-        "id": provider.id,
-        "user_id": provider.user_id,
-        "full_name": provider.user.full_name,
-        "email": provider.user.email,
-        "business_name": provider.business_name,
-        "bio": provider.bio,
-        "town": provider.town,
-        "years_experience": provider.years_experience,
-        "is_verified": provider.is_verified,
-        "is_available": provider.is_available,
-        "rating_avg": provider.rating_avg,
-        "rating_count": provider.rating_count,
-        "avatar_url": provider.user.avatar_url,
-        "created_at": provider.created_at,
-    }
-
-
-@router.get("/providers", response_model=list[ProviderAdminOut])
+@router.get("/providers", response_model=list[ProviderAdminOut], summary="All providers, verified or not")
 def list_providers(admin: AdminUser, db: DbSession):
-    providers = db.query(ProviderProfile).order_by(ProviderProfile.id).all()
-    return [provider_response(provider) for provider in providers]
+    return db.scalars(select(ProviderProfile).order_by(ProviderProfile.id)).all()
 
 
 @router.patch(
     "/providers/{provider_id}/verification",
     response_model=ProviderAdminOut,
+    summary="Approve or un-approve a provider",
 )
-def verify_provider(
-    provider_id: int,
-    payload: ProviderVerificationUpdate,
-    admin: AdminUser,
-    db: DbSession,
-):
-    provider = db.get(ProviderProfile, provider_id)
-
-    if provider is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Provider not found",
-        )
-
+def verify_provider(provider_id: int, payload: Verification, admin: AdminUser, db: DbSession):
+    provider = get_or_404(db, ProviderProfile, provider_id, "Provider")
     provider.is_verified = payload.is_verified
     db.commit()
-    db.refresh(provider)
-
-    return provider_response(provider)
+    return provider

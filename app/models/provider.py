@@ -16,15 +16,14 @@ class ProviderProfile(Base):
     __tablename__ = "provider_profiles"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    # unique=True makes this a one-to-one link: one profile per user.
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), unique=True)
     business_name: Mapped[str] = mapped_column(String(120))
     bio: Mapped[str | None] = mapped_column(Text)
-    town: Mapped[str] = mapped_column(String(80), index=True)  # e.g. "Westlands"
+    town: Mapped[str] = mapped_column(String(80), index=True)
     years_experience: Mapped[int] = mapped_column(Integer, default=0)
-    is_verified: Mapped[bool] = mapped_column(Boolean, default=False)  # set by an admin
-    is_available: Mapped[bool] = mapped_column(Boolean, default=True)  # provider's on/off switch
-    rating_avg: Mapped[float] = mapped_column(Float, default=0.0)  # kept up to date by reviews
+    is_verified: Mapped[bool] = mapped_column(Boolean, default=False)
+    is_available: Mapped[bool] = mapped_column(Boolean, default=True)
+    rating_avg: Mapped[float] = mapped_column(Float, default=0.0)
     rating_count: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
@@ -33,11 +32,15 @@ class ProviderProfile(Base):
         back_populates="provider", cascade="all, delete-orphan", order_by="Service.id"
     )
 
-    # Convenience values the API returns without the frontend loading the user.
+    # These let the API send the owner's details along with the profile.
     @property
-    def full_name(self) -> str | None:
-        return self.user.full_name if self.user else None
+    def full_name(self) -> str:
+        return self.user.full_name
+
+    @property
+    def email(self) -> str:
+        return self.user.email
 
     @property
     def avatar_url(self) -> str | None:
-        return self.user.avatar_url if self.user else None
+        return self.user.avatar_url

@@ -14,15 +14,6 @@ from app.schemas.common import Message
 router = APIRouter(tags=["bookings"])
 
 
-def _actor(booking: Booking, user: User) -> Actor | None:
-    """Is this user the booking's provider, its customer, or neither?"""
-    if user.provider_profile is not None and booking.provider_id == user.provider_profile.id:
-        return "provider"
-    if booking.customer_id == user.id:
-        return "customer"
-    return None
-
-
 def _out(booking: Booking, actor: Actor) -> BookingOut:
     out = BookingOut.model_validate(booking)
     out.reviewed = booking.review is not None
@@ -32,10 +23,13 @@ def _out(booking: Booking, actor: Actor) -> BookingOut:
 
 def _get_mine(db: DbSession, booking_id: int, user: User) -> tuple[Booking, Actor]:
     booking = db.get(Booking, booking_id)
-    actor = _actor(booking, user) if booking else None
-    if actor is None:  # 404 rather than 403, so people can't probe other bookings
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Booking not found")
-    return booking, actor
+    if booking is not None:
+        if user.provider_profile is not None and booking.provider_id == user.provider_profile.id:
+            return booking, "provider"
+        if booking.customer_id == user.id:
+            return booking, "customer"
+    # Someone else's booking gets a 404 too, so nobody can tell it exists.
+    raise HTTPException(status.HTTP_404_NOT_FOUND, "Booking not found")
 
 
 @router.post(
@@ -53,7 +47,7 @@ def create_booking(payload: BookingCreate, user: CustomerUser, db: DbSession):
         **payload.model_dump(),
         customer_id=user.id,
         provider_id=service.provider_id,
-        price_at_booking=service.price,  # later price changes don't affect this booking
+        price_at_booking=service.price,
     )
     db.add(booking)
     db.commit()
@@ -63,23 +57,21 @@ def create_booking(payload: BookingCreate, user: CustomerUser, db: DbSession):
 
 @router.get("/bookings", response_model=list[BookingOut], summary="My bookings, or my jobs if I'm a provider")
 def list_bookings(user: CurrentUser, db: DbSession, scope: Literal["active", "past", "all"] = "all"):
-    profile = user.provider_profile
-    if profile is not None:
-        stmt, actor = select(Booking).where(Booking.provider_id == profile.id), "provider"
+    if user.provider_profile is not None:
+        actor, condition = "provider", Booking.provider_id == user.provider_profile.id
     else:
-        stmt, actor = select(Booking).where(Booking.customer_id == user.id), "customer"
-    bookings = list(db.scalars(stmt.order_by(Booking.created_at.desc(), Booking.id.desc())))
+        actor, condition = "customer", Booking.customer_id == user.id
+    bookings = db.scalars(select(Booking).where(condition).order_by(Booking.created_at.desc(), Booking.id.desc())).all()
     if scope != "all":
         bookings = [b for b in bookings if (b.status in ACTIVE) == (scope == "active")]
-    # Emergencies that still need action go to the top.
-    bookings.sort(key=lambda b: not (b.urgency == Urgency.emergency and b.status in ACTIVE))
+    # Emergencies that still need attention go to the top.
+    bookings = sorted(bookings, key=lambda b: not (b.urgency == Urgency.emergency and b.status in ACTIVE))
     return [_out(b, actor) for b in bookings]
 
 
 @router.get("/bookings/{booking_id}", response_model=BookingOut, responses={404: {"model": Message}}, summary="One booking")
 def get_booking(booking_id: int, user: CurrentUser, db: DbSession):
-    booking, actor = _get_mine(db, booking_id, user)
-    return _out(booking, actor)
+    return _out(*_get_mine(db, booking_id, user))
 
 
 @router.patch(
@@ -107,4 +99,4 @@ def set_availability(payload: Availability, user: ProviderUser, db: DbSession):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Set up your provider profile first")
     user.provider_profile.is_available = payload.is_available
     db.commit()
-    return Availability(is_available=user.provider_profile.is_available)
+    return payload
