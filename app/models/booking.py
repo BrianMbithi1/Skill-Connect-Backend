@@ -1,25 +1,52 @@
-from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, Numeric
-from sqlalchemy.sql import func
+import enum
+from datetime import datetime
+from typing import TYPE_CHECKING
+
+from sqlalchemy import DateTime, Enum, ForeignKey, Integer, String, Text
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
 from app.database import Base
+from app.models.catalogue import Service
+from app.models.mixins import utcnow
+from app.models.provider import ProviderProfile
+from app.models.user import User
+
+if TYPE_CHECKING:
+    from app.models.review import Review
+
+
+class Urgency(str, enum.Enum):
+    emergency = "emergency"
+    today = "today"
+    scheduled = "scheduled"
+
+
+class BookingStatus(str, enum.Enum):
+    pending = "pending"
+    accepted = "accepted"
+    in_progress = "in_progress"
+    completed = "completed"
+    declined = "declined"
+    cancelled = "cancelled"
 
 
 class Booking(Base):
     __tablename__ = "bookings"
 
-    id = Column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    customer_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    service_id: Mapped[int] = mapped_column(ForeignKey("services.id"))
+    provider_id: Mapped[int] = mapped_column(ForeignKey("provider_profiles.id"), index=True)
+    scheduled_for: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    address: Mapped[str] = mapped_column(String(255))
+    notes: Mapped[str | None] = mapped_column(Text)
+    urgency: Mapped[Urgency] = mapped_column(Enum(Urgency), default=Urgency.today)
+    status: Mapped[BookingStatus] = mapped_column(Enum(BookingStatus), default=BookingStatus.pending)
+    # We keep the price at the time of booking, so later price changes don't affect it.
+    price_at_booking: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
-    customer_id = Column(Integer, ForeignKey("users.id"), nullable=False)
-    service_id = Column(Integer, ForeignKey("services.id"), nullable=False)
-    provider_id = Column(Integer, ForeignKey("provider_profiles.id"), nullable=False)
-
-    scheduled_for = Column(DateTime(timezone=True), nullable=False)
-    address = Column(String, nullable=False)
-    notes = Column(String, nullable=True)
-
-    urgency = Column(String, default="scheduled")
-    status = Column(String, default="pending")
-
-    price_at_booking = Column(Numeric(10, 2), nullable=False)
-
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
-    
+    customer: Mapped[User] = relationship()
+    service: Mapped[Service] = relationship()
+    provider: Mapped[ProviderProfile] = relationship()
+    review: Mapped["Review | None"] = relationship(back_populates="booking", uselist=False)

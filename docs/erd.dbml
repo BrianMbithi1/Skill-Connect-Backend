@@ -1,0 +1,115 @@
+Project SkillConnect {
+  database_type: 'PostgreSQL'
+  Note: 'Connects customers with verified mechanics, plumbers and electricians.'
+}
+
+Enum user_role {
+  customer
+  provider
+  admin
+}
+
+Enum auth_provider {
+  local
+  google
+}
+
+Enum price_unit {
+  fixed
+  hourly
+}
+
+Enum urgency {
+  emergency
+  today
+  scheduled
+}
+
+Enum booking_status {
+  pending
+  accepted
+  in_progress
+  completed
+  declined
+  cancelled
+}
+
+Table users [note: 'Accounts, email and roles · owner: Stephen'] {
+  id integer [pk, increment]
+  email varchar(255) [unique, not null]
+  full_name varchar(120) [not null]
+  phone varchar(30)
+  hashed_password varchar(255) [note: 'NULL for Google accounts']
+  auth_provider auth_provider [not null, default: 'local']
+  role user_role [not null, default: 'customer']
+  avatar_url varchar(500)
+  created_at timestamptz [not null]
+}
+
+Table provider_profiles [note: 'Provider details and verification · owner: Brian'] {
+  id integer [pk, increment]
+  user_id integer [unique, not null, ref: - users.id]
+  business_name varchar(120) [not null]
+  bio text
+  town varchar(80) [not null]
+  years_experience integer [not null, default: 0]
+  is_verified boolean [not null, default: false, note: 'set by an admin']
+  is_available boolean [not null, default: true]
+  rating_avg float [not null, default: 0]
+  rating_count integer [not null, default: 0]
+  created_at timestamptz [not null]
+}
+
+Table categories [note: 'Service categories · owner: Brian'] {
+  id integer [pk, increment]
+  name varchar(60) [unique, not null, note: 'Mechanic, Plumbing, Electrical']
+  slug varchar(60) [unique, not null]
+  icon varchar(40) [not null]
+}
+
+Table services [note: 'Services, descriptions and prices · owner: Brian'] {
+  id integer [pk, increment]
+  provider_id integer [not null, ref: > provider_profiles.id]
+  category_id integer [not null, ref: > categories.id]
+  name varchar(100) [not null]
+  description text
+  price integer [not null, note: 'KES']
+  price_unit price_unit [not null, default: 'fixed']
+  is_active boolean [not null, default: true]
+  created_at timestamptz [not null]
+}
+
+Table bookings [note: 'Customer booking requests · owner: Rodha'] {
+  id integer [pk, increment]
+  customer_id integer [not null, ref: > users.id]
+  service_id integer [not null, ref: > services.id]
+  provider_id integer [not null, ref: > provider_profiles.id]
+  scheduled_for timestamptz
+  address varchar(255) [not null]
+  notes text
+  urgency urgency [not null, default: 'today']
+  status booking_status [not null, default: 'pending']
+  price_at_booking integer [not null]
+  created_at timestamptz [not null]
+}
+
+Table reviews [note: 'Ratings and feedback · owner: Godwin'] {
+  id integer [pk, increment]
+  booking_id integer [unique, not null, ref: - bookings.id]
+  customer_id integer [not null, ref: > users.id]
+  provider_id integer [not null, ref: > provider_profiles.id]
+  rating integer [not null, note: '1 to 5']
+  comment text
+  created_at timestamptz [not null]
+}
+
+Table favourites [note: 'Saved providers or services · owner: Godwin'] {
+  id integer [pk, increment]
+  user_id integer [not null, ref: > users.id]
+  provider_id integer [ref: > provider_profiles.id, note: 'set this OR service_id']
+  service_id integer [ref: > services.id]
+  created_at timestamptz [not null]
+  indexes {
+    (user_id, provider_id, service_id) [unique]
+  }
+}

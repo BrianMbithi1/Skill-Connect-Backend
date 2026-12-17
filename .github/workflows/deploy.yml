@@ -1,0 +1,48 @@
+# Push to production: run the tests, then make a Vercel preview.
+# Push to main: run the tests, set up the Supabase tables, then update the live API.
+# Needs these GitHub secrets: VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID and DATABASE_URL.
+name: Deploy
+
+on:
+  push:
+    branches: [main, production]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      TARGET: ${{ github.ref == 'refs/heads/main' && 'production' || 'preview' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Tests must pass first
+        env:
+          SECRET_KEY: ci-secret-key-that-is-long-enough-for-hs256
+          SEED_DEMO_DATA: "false"
+        run: pytest
+      - name: Remove test leftovers so they don't end up in the build
+        run: rm -rf .coverage .pytest_cache htmlcov
+      - name: Prepare the Supabase database (tables + demo data)
+        if: env.TARGET == 'production'
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          SEED_DEMO_DATA: "true"
+        run: python scripts/init_db.py
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: pip install uv
+      - run: npm install --global vercel@latest
+      - name: Download the Vercel project settings
+        run: vercel pull --yes --environment=$TARGET --token=${{ secrets.VERCEL_TOKEN }}
+      - name: Build
+        run: vercel build ${{ env.TARGET == 'production' && '--prod' || '' }} --token=${{ secrets.VERCEL_TOKEN }}
+      - name: Deploy
+        run: vercel deploy --prebuilt ${{ env.TARGET == 'production' && '--prod' || '' }} --token=${{ secrets.VERCEL_TOKEN }}
