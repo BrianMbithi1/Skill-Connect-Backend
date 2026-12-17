@@ -1,32 +1,27 @@
+# Usage: python scripts/make_admin.py you@example.com
 import sys
+from pathlib import Path
 
-from sqlalchemy import func, select
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app.database import SessionLocal
-from app.models import User, UserRole
+from app.database import SessionLocal  # noqa: E402
+from app.models import UserRole  # noqa: E402
+from app.routers.auth import find_user  # noqa: E402
 
 
-def make_admin(email: str):
+def make_admin(email: str) -> bool:
     with SessionLocal() as db:
-        user = db.scalar(
-            select(User).where(func.lower(User.email) == email.lower())
-        )
-
+        user = find_user(db, email)
         if user is None:
             print(f"No account found for {email}")
             return False
-
         user.role = UserRole.admin
         db.commit()
-
         print(f"{user.email} is now an admin.")
         return True
 
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:
-        print("Usage: python scripts/make_admin.py email@example.com")
-        sys.exit(1)
-
-    success = make_admin(sys.argv[1])
-    sys.exit(0 if success else 1)
+        sys.exit("Usage: python scripts/make_admin.py email@example.com")
+    sys.exit(0 if make_admin(sys.argv[1]) else 1)

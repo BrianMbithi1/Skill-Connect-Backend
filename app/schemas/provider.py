@@ -1,21 +1,32 @@
+from datetime import datetime
+
 from pydantic import BaseModel, Field
 
 from app.models import PriceUnit
-from app.schemas.catalogue import CategoryRef
+from app.schemas.catalogue import CATEGORY, SERVICE, CategoryRef
 from app.schemas.common import example
 
-_PROFILE_EXAMPLE = {
+PROFILE = {
     "business_name": "Juma Plumbing Works",
     "bio": "Licensed plumber serving Westlands and Parklands. Same-day call-outs.",
     "town": "Westlands",
     "years_experience": 8,
 }
+PROVIDER = {
+    "id": 1,
+    **PROFILE,
+    "full_name": "Juma Mwangi",
+    "avatar_url": None,
+    "is_verified": True,
+    "is_available": True,
+    "rating_avg": 4.8,
+    "rating_count": 63,
+}
+PROVIDER_SERVICE = {"id": 1, **SERVICE, "is_active": True, "category": CATEGORY}
 
 
 class ProviderProfileIn(BaseModel):
-    """Body for PUT /providers/me: create or update your own provider profile."""
-
-    model_config = example(_PROFILE_EXAMPLE)
+    model_config = example(PROFILE)
 
     business_name: str = Field(min_length=2, max_length=120)
     bio: str | None = Field(default=None, max_length=2000)
@@ -24,19 +35,7 @@ class ProviderProfileIn(BaseModel):
 
 
 class ProviderServiceOut(BaseModel):
-    """A service as listed on a provider's own page (provider info not repeated)."""
-
-    model_config = example(
-        {
-            "id": 1,
-            "name": "Unclog drain or toilet",
-            "description": "Clearing blocked sinks, showers and toilets.",
-            "price": 1500,
-            "price_unit": "fixed",
-            "is_active": True,
-            "category": {"id": 2, "name": "Plumbing", "slug": "plumbing"},
-        }
-    )
+    model_config = example(PROVIDER_SERVICE)
 
     id: int
     name: str
@@ -47,22 +46,8 @@ class ProviderServiceOut(BaseModel):
     category: CategoryRef
 
 
-_PROVIDER_OUT = {
-    "id": 1,
-    **_PROFILE_EXAMPLE,
-    "full_name": "Juma Mwangi",
-    "avatar_url": None,
-    "is_verified": True,
-    "is_available": True,
-    "rating_avg": 4.8,
-    "rating_count": 63,
-}
-
-
 class ProviderOut(BaseModel):
-    """Provider card data: used for lists such as 'Top rated near you'."""
-
-    model_config = example(_PROVIDER_OUT)
+    model_config = example(PROVIDER)
 
     id: int
     business_name: str
@@ -78,10 +63,22 @@ class ProviderOut(BaseModel):
 
 
 class ProviderDetail(ProviderOut):
-    """Full profile page: the provider plus their services."""
-
-    model_config = example(
-        {**_PROVIDER_OUT, "services": [ProviderServiceOut.model_config["json_schema_extra"]["example"]]}
-    )
+    model_config = example({**PROVIDER, "services": [PROVIDER_SERVICE]})
 
     services: list[ProviderServiceOut]
+
+
+class ProviderAdminOut(ProviderOut):
+    model_config = example(
+        {**PROVIDER, "is_verified": False, "user_id": 4, "email": "juma@example.com", "created_at": "2026-12-15T09:00:00Z"}
+    )
+
+    user_id: int
+    email: str
+    created_at: datetime
+
+
+class Verification(BaseModel):
+    model_config = example({"is_verified": True})
+
+    is_verified: bool

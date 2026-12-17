@@ -1,10 +1,6 @@
-# ─────────────────────────────────────────────────────────────────────────────
-# ISSUE B3 · Agree what the API sends and receives · OWNER Rodha
-# Saves the API description to openapi.json. Share it with the frontend, or run
-# a fake API from it without Python:
+# Saves the API description to openapi.json, so the frontend can run a fake API from it:
 #   python scripts/export_openapi.py
 #   npx @stoplight/prism-cli mock openapi.json
-# ─────────────────────────────────────────────────────────────────────────────
 import json
 import sys
 from pathlib import Path

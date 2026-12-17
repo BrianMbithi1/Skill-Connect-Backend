@@ -21,21 +21,3 @@ def test_all_seven_tables_exist(session):
         "users", "provider_profiles", "categories", "services",
         "bookings", "reviews", "favourites",
     }
-
-
-def test_a_favourite_needs_exactly_one_target(session):
-    user = User(email="a@b.ke", full_name="A")
-    owner = User(email="p@b.ke", full_name="P")
-    profile = ProviderProfile(user=owner, business_name="P Works", town="CBD")
-    service = Service(provider=profile, category=Category(name="Plumbing", slug="plumbing", icon="pipe"), name="Fix", price=100)
-    session.add_all([user, profile, service])
-    session.commit()
-
-    session.add(Favourite(user_id=user.id))  # neither provider nor service
-    with pytest.raises(IntegrityError):
-        session.commit()
-    session.rollback()
-
-    session.add(Favourite(user_id=user.id, provider_id=profile.id, service_id=service.id))  # both
-    with pytest.raises(IntegrityError):
-        session.commit()

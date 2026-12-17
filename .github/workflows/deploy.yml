@@ -1,16 +1,20 @@
-# ISSUE B12 · Put the API online · OWNER Godwin
-# When main changes: run the tests, and if they pass, tell Render to redeploy.
-# Needs the repo secret RENDER_DEPLOY_HOOK_URL (Render → service → Settings → Deploy Hook).
+# Push to production: run the tests, then make a Vercel preview.
+# Push to main: run the tests, set up the Supabase tables, then update the live API.
+# Needs these GitHub secrets: VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID and DATABASE_URL.
 name: Deploy
 
 on:
   push:
-    branches: [main]
+    branches: [main, production]
   workflow_dispatch:
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    env:
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      TARGET: ${{ github.ref == 'refs/heads/main' && 'production' || 'preview' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -24,9 +28,18 @@ jobs:
           SECRET_KEY: ci-secret-key-that-is-long-enough-for-hs256
           SEED_DEMO_DATA: "false"
         run: pytest
-      - name: Trigger Render deploy
+      - name: Prepare the Supabase database (tables + demo data)
+        if: env.TARGET == 'production'
         env:
-          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
-        run: |
-          if [ -z "$HOOK" ]; then echo "RENDER_DEPLOY_HOOK_URL is not set; skipping deploy."; exit 0; fi
-          curl -fsS -X POST "$HOOK"
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          SEED_DEMO_DATA: "true"
+        run: python scripts/init_db.py
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --global vercel@latest
+      - name: Download the Vercel project settings
+        run: vercel pull --yes --environment=$TARGET --token=${{ secrets.VERCEL_TOKEN }}
+      - name: Build
+        run: vercel build ${{ env.TARGET == 'production' && '--prod' || '' }} --token=${{ secrets.VERCEL_TOKEN }}
+      - name: Deploy
+        run: vercel deploy --prebuilt ${{ env.TARGET == 'production' && '--prod' || '' }} --token=${{ secrets.VERCEL_TOKEN }}

@@ -3,11 +3,36 @@ Project SkillConnect {
   Note: 'Connects customers with verified mechanics, plumbers and electricians.'
 }
 
-Enum user_role { customer provider admin }
-Enum auth_provider { local google }
-Enum price_unit { fixed hourly }
-Enum urgency { emergency today scheduled }
-Enum booking_status { pending accepted in_progress completed declined cancelled }
+Enum user_role {
+  customer
+  provider
+  admin
+}
+
+Enum auth_provider {
+  local
+  google
+}
+
+Enum price_unit {
+  fixed
+  hourly
+}
+
+Enum urgency {
+  emergency
+  today
+  scheduled
+}
+
+Enum booking_status {
+  pending
+  accepted
+  in_progress
+  completed
+  declined
+  cancelled
+}
 
 Table users [note: 'Accounts, email and roles · owner: Stephen'] {
   id integer [pk, increment]
@@ -84,5 +109,7 @@ Table favourites [note: 'Saved providers or services · owner: Godwin'] {
   provider_id integer [ref: > provider_profiles.id, note: 'set this OR service_id']
   service_id integer [ref: > services.id]
   created_at timestamptz [not null]
-  indexes { (user_id, provider_id, service_id) [unique] }
+  indexes {
+    (user_id, provider_id, service_id) [unique]
+  }
 }

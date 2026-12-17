@@ -6,31 +6,27 @@ from app.models import BookingStatus as S
 
 Actor = Literal["customer", "provider"]
 
-MOVES: dict[Actor, dict[S, set[S]]] = {
+# Who can move a booking from one status to the next.
+MOVES: dict[Actor, dict[S, list[S]]] = {
     "provider": {
-        S.pending: {S.accepted, S.declined},
-        S.accepted: {S.in_progress},
-        S.in_progress: {S.completed},
+        S.pending: [S.accepted, S.declined],
+        S.accepted: [S.in_progress],
+        S.in_progress: [S.completed],
     },
     "customer": {
-        S.pending: {S.cancelled},
-        S.accepted: {S.cancelled},
+        S.pending: [S.cancelled],
+        S.accepted: [S.cancelled],
     },
 }
 
-ACTIVE = {S.pending, S.accepted, S.in_progress}  # everything else counts as "past"
-
-# A fixed order so buttons always appear the same way round.
-_ORDER = [S.accepted, S.declined, S.in_progress, S.completed, S.cancelled]
+ACTIVE = {S.pending, S.accepted, S.in_progress}
 
 
 def next_steps(current: S, actor: Actor) -> list[S]:
-    allowed = MOVES[actor].get(current, set())
-    return [s for s in _ORDER if s in allowed]
+    return MOVES[actor].get(current, [])
 
 
 def check_move(current: S, new: S, actor: Actor) -> None:
-    """Raise a clear 400 error if `actor` can't move the booking from `current` to `new`."""
     allowed = next_steps(current, actor)
     if new not in allowed:
         options = ", ".join(s.value for s in allowed) or "nothing (this booking is closed)"

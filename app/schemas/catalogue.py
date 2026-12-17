@@ -3,11 +3,25 @@ from pydantic import BaseModel, Field
 from app.models import PriceUnit
 from app.schemas.common import example
 
+CATEGORY = {"id": 2, "name": "Plumbing", "slug": "plumbing"}
+PROVIDER = {
+    "id": 1,
+    "business_name": "Juma Plumbing Works",
+    "town": "Westlands",
+    "is_verified": True,
+    "rating_avg": 4.8,
+    "rating_count": 63,
+}
+SERVICE = {
+    "name": "Unclog drain or toilet",
+    "description": "Clearing blocked sinks, showers and toilets.",
+    "price": 1500,
+    "price_unit": "fixed",
+}
+
 
 class CategoryRef(BaseModel):
-    """Small version of a category, nested inside a service."""
-
-    model_config = example({"id": 2, "name": "Plumbing", "slug": "plumbing"})
+    model_config = example(CATEGORY)
 
     id: int
     name: str
@@ -15,25 +29,14 @@ class CategoryRef(BaseModel):
 
 
 class CategoryOut(CategoryRef):
-    model_config = example(
-        {"id": 2, "name": "Plumbing", "slug": "plumbing", "icon": "pipe", "service_count": 12}
-    )
+    model_config = example({**CATEGORY, "icon": "pipe", "service_count": 12})
 
     icon: str
-    service_count: int = 0  # how many services customers can currently book
+    service_count: int = 0
 
 
 class ProviderSummary(BaseModel):
-    model_config = example(
-        {
-            "id": 1,
-            "business_name": "Juma Plumbing Works",
-            "town": "Westlands",
-            "is_verified": True,
-            "rating_avg": 4.8,
-            "rating_count": 63,
-        }
-    )
+    model_config = example(PROVIDER)
 
     id: int
     business_name: str
@@ -43,18 +46,8 @@ class ProviderSummary(BaseModel):
     rating_count: int
 
 
-_SERVICE_EXAMPLE = {
-    "name": "Unclog drain or toilet",
-    "description": "Clearing blocked sinks, showers and toilets. Includes a basic pipe check.",
-    "price": 1500,
-    "price_unit": "fixed",
-}
-
-
 class ServiceCreate(BaseModel):
-    """Body for POST /services: a provider adds a service to their own list."""
-
-    model_config = example({**_SERVICE_EXAMPLE, "category_id": 2})
+    model_config = example({**SERVICE, "category_id": 2})
 
     category_id: int
     name: str = Field(min_length=3, max_length=100)
@@ -64,8 +57,6 @@ class ServiceCreate(BaseModel):
 
 
 class ServiceUpdate(BaseModel):
-    """Body for PATCH /services/{id}: send only the fields that change."""
-
     model_config = example({"price": 1800, "is_active": False})
 
     category_id: int | None = None
@@ -77,15 +68,7 @@ class ServiceUpdate(BaseModel):
 
 
 class ServiceOut(BaseModel):
-    model_config = example(
-        {
-            "id": 1,
-            **_SERVICE_EXAMPLE,
-            "is_active": True,
-            "category": {"id": 2, "name": "Plumbing", "slug": "plumbing"},
-            "provider": ProviderSummary.model_config["json_schema_extra"]["example"],
-        }
-    )
+    model_config = example({"id": 1, **SERVICE, "is_active": True, "category": CATEGORY, "provider": PROVIDER})
 
     id: int
     name: str
