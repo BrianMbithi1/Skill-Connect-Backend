@@ -28,6 +28,8 @@ jobs:
           SECRET_KEY: ci-secret-key-that-is-long-enough-for-hs256
           SEED_DEMO_DATA: "false"
         run: pytest
+      - name: Remove test leftovers so they don't end up in the build
+        run: rm -rf .coverage .pytest_cache htmlcov
       - name: Prepare the Supabase database (tables + demo data)
         if: env.TARGET == 'production'
         env:
